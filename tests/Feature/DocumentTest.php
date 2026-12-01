@@ -1,9 +1,12 @@
 <?php
 
 use AltDesign\SearchService\Document;
+use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 use Statamic\Facades\Site;
+use Statamic\Facades\Taxonomy;
+use Statamic\Facades\Term;
 use Statamic\Testing\Concerns\PreventsSavingStacheItemsToDisk;
 
 uses(PreventsSavingStacheItemsToDisk::class);
@@ -51,5 +54,58 @@ it('still carries the fields and attributes it was asked for', function () {
 
     expect($document['reference'])->toBe('1')
         ->and($document['fields']['products.title'])->toBe('Oak dining table')
+        ->and($document['attributes']['price'])->toBe(499.99);
+});
+it('indexes an entries field by the names it points at rather than by id', function () {
+    Collection::make('categories')->title('Categories')->save();
+
+    tap(Entry::make()->collection('categories')->id('cat-1')->slug('banqueting-chairs')->published(true)
+        ->data(['title' => 'Banqueting Chairs']))->save();
+
+    Blueprint::make('products')->setNamespace('collections.products')->setContents(['fields' => [
+        ['handle' => 'title', 'field' => ['type' => 'text']],
+        ['handle' => 'categories', 'field' => ['type' => 'entries']],
+    ]])->save();
+
+    $product = product(['title' => 'Folding chair', 'categories' => ['cat-1']]);
+
+    $document = Document::fromEntry($product, attributeFields: ['products.categories']);
+
+    // An id is not a word anybody searches for and not an option anybody can be offered.
+    expect($document['fields']['products.categories'])->toBe('Banqueting Chairs')
+        ->and($document['attributes']['categories'])->toBe(['Banqueting Chairs']);
+});
+
+it('indexes a terms field by title rather than by slug', function () {
+    Taxonomy::make('manufacturers')->title('Manufacturers')->save();
+
+    tap(Term::make('alba')->taxonomy('manufacturers')->data(['title' => 'Alba Contract Furniture']))->save();
+
+    Blueprint::make('products')->setNamespace('collections.products')->setContents(['fields' => [
+        ['handle' => 'title', 'field' => ['type' => 'text']],
+        ['handle' => 'manufacturers', 'field' => ['type' => 'terms', 'taxonomies' => ['manufacturers']]],
+    ]])->save();
+
+    $product = product(['title' => 'Oak table', 'manufacturers' => 'alba']);
+
+    $document = Document::fromEntry($product, attributeFields: ['products.manufacturers']);
+
+    expect($document['attributes']['manufacturers'])->toBe(['Alba Contract Furniture']);
+});
+
+it('leaves a value that is already readable exactly as it was stored', function () {
+    Blueprint::make('products')->setNamespace('collections.products')->setContents(['fields' => [
+        ['handle' => 'title', 'field' => ['type' => 'text']],
+        ['handle' => 'condition', 'field' => ['type' => 'select', 'options' => ['ex_hire' => 'Ex-hire']]],
+        ['handle' => 'price', 'field' => ['type' => 'float']],
+    ]])->save();
+
+    $product = product(['title' => 'Oak table', 'condition' => 'ex_hire', 'price' => 499.99]);
+
+    $document = Document::fromEntry($product, attributeFields: ['products.condition', 'products.price']);
+
+    // A select already stores something readable, and changing it would change every
+    // filter URL a site has already published.
+    expect($document['attributes']['condition'])->toBe('ex_hire')
         ->and($document['attributes']['price'])->toBe(499.99);
 });
