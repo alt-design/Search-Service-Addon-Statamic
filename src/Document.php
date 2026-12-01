@@ -7,6 +7,16 @@ use Statamic\Contracts\Entries\Entry;
 class Document
 {
     /**
+     * The handle every document carries its site under.
+     *
+     * Reserved, and it wins over a blueprint field of the same name. One installation can
+     * serve several sites, and which one an entry belongs to is a property of the entry
+     * rather than a field on it, so there is nothing for the Fields screen to offer and no
+     * other way for a search to tell two brands apart.
+     */
+    public const SITE = 'site';
+
+    /**
      * The document sent to the search service for an entry. Field names carry the entry's
      * collection, so two collections sharing a field handle get their own weight.
      *
@@ -24,6 +34,11 @@ class Document
      * service reads them as: a toggle has to stay true rather than becoming "1", and a
      * price has to stay a number or it sorts as a word.
      *
+     * The site goes on every document whether or not anybody asked for it, because the
+     * service drops a value with no field configuration row behind it. So it costs a
+     * single-site installation nothing and is there the moment a multisite one configures
+     * it, rather than needing a reindex to appear.
+     *
      * @param  list<string>  $attributeFields  configured as "collection.handle"
      * @return array{reference: string, fields: array<string, string>, attributes: array<string, mixed>}
      */
@@ -35,20 +50,34 @@ class Document
 
         $isAttribute = fn (string $handle): bool => in_array("{$collection}.{$handle}", $attributeFields, true);
 
+        $fields = $values
+            // Structured values (Bard, replicator) go as JSON for decode_field to unpack. The
+            // service casts an undecoded value with (string), which turns a raw array into "Array".
+            ->mapWithKeys(fn ($value, string $handle) => [
+                "{$collection}.{$handle}" => is_scalar($value) ? (string) $value : json_encode($value),
+            ])
+            ->all();
+
+        // An entry with nothing in it is not a document, and Index::push() reads empty
+        // fields as the thing to skip. The site would otherwise fill them on its own and
+        // every blank entry on the site would be sent as a document with no content.
+        if ($fields === []) {
+            return ['reference' => $entry->id(), 'fields' => [], 'attributes' => []];
+        }
+
+        $site = $entry->site()->handle();
+
         return [
             'reference' => $entry->id(),
-            'fields' => $values
-                // Structured values (Bard, replicator) go as JSON for decode_field to unpack. The
-                // service casts an undecoded value with (string), which turns a raw array into "Array".
-                ->mapWithKeys(fn ($value, string $handle) => [
-                    "{$collection}.{$handle}" => is_scalar($value) ? (string) $value : json_encode($value),
-                ])
-                ->all(),
-            'attributes' => $values
-                ->filter(fn ($value, string $handle): bool => $isAttribute($handle))
-                ->map(fn ($value) => self::attributeValue($value))
-                ->reject(fn ($value) => $value === null)
-                ->all(),
+            'fields' => [...$fields, "{$collection}.".self::SITE => $site],
+            'attributes' => [
+                ...$values
+                    ->filter(fn ($value, string $handle): bool => $isAttribute($handle))
+                    ->map(fn ($value) => self::attributeValue($value))
+                    ->reject(fn ($value) => $value === null)
+                    ->all(),
+                self::SITE => $site,
+            ],
         ];
     }
 

@@ -48,8 +48,8 @@ it('returns the document an entry sends without running it', function () {
         ->assertOk()
         ->assertExactJson([
             'reference' => 'about',
-            'fields' => ['pages.title' => 'About', 'pages.content' => json_encode($this->bard), 'pages.featured' => '1'],
-            'attributes' => [],
+            'fields' => ['pages.title' => 'About', 'pages.content' => json_encode($this->bard), 'pages.featured' => '1', 'pages.site' => 'default'],
+            'attributes' => ['site' => 'default'],
         ]);
 
     Http::assertNothingSent();
@@ -73,8 +73,8 @@ it('runs the entry through the pipeline and returns the result', function () {
     expect($request->url())->toBe('https://search.test/api/evaluate')
         ->and($request->data())->toBe([
             'reference' => 'about',
-            'fields' => ['pages.title' => 'About', 'pages.content' => json_encode($this->bard), 'pages.featured' => '1'],
-            'attributes' => [],
+            'fields' => ['pages.title' => 'About', 'pages.content' => json_encode($this->bard), 'pages.featured' => '1', 'pages.site' => 'default'],
+            'attributes' => ['site' => 'default'],
         ]);
 });
 
