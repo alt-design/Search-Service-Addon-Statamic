@@ -104,7 +104,9 @@ it('saves field names prefixed with their collection', function () {
         ->and($request->data())->toBe(['fields' => [
             ['field' => 'articles.title', 'weight' => 20, 'enabled' => true, 'attribute' => false],
             ['field' => 'articles.slug', 'weight' => 1, 'enabled' => true, 'attribute' => false],
+            ['field' => 'articles.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
             ['field' => 'pages.title', 'weight' => 10, 'enabled' => true, 'attribute' => false],
+            ['field' => 'pages.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
         ]]);
 });
 
@@ -140,7 +142,9 @@ it('sends every field in a disabled panel as disabled instead of dropping them',
     expect($request->data())->toBe(['fields' => [
         ['field' => 'articles.title', 'weight' => 20, 'enabled' => false, 'attribute' => false],
         ['field' => 'articles.slug', 'weight' => 5, 'enabled' => false, 'attribute' => false],
+        ['field' => 'articles.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
         ['field' => 'pages.title', 'weight' => 10, 'enabled' => true, 'attribute' => false],
+        ['field' => 'pages.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
     ]]);
 });
 
@@ -159,6 +163,7 @@ it('sends a disabled row as disabled while its panel stays enabled', function ()
     expect($request->data())->toBe(['fields' => [
         ['field' => 'articles.title', 'weight' => 20, 'enabled' => false, 'attribute' => false],
         ['field' => 'articles.slug', 'weight' => 1, 'enabled' => true, 'attribute' => false],
+        ['field' => 'articles.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
     ]]);
 });
 
@@ -201,7 +206,36 @@ it('round-trips a field enabled state through toValues and toFields', function (
     expect($request->data())->toBe(['fields' => [
         ['field' => 'articles.title', 'weight' => 20, 'enabled' => true, 'attribute' => false],
         ['field' => 'articles.body', 'weight' => 1, 'enabled' => false, 'attribute' => false],
+        ['field' => 'articles.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
     ]]);
+});
+
+it('keeps the site row through a save, and keeps it off the screen', function () {
+    Http::fake(['search.test/api/fields' => Http::response(['fields' => [
+        ['field' => 'articles.title', 'weight' => 20, 'enabled' => true, 'attribute' => false],
+        ['field' => 'articles.site', 'weight' => 0, 'enabled' => false, 'attribute' => true],
+    ]])]);
+
+    $values = $this->getJson(cp_route('search-service.fields.edit'))->assertOk()->json('values');
+
+    // Not a blueprint field, so there is no row to show it in and it would land in the
+    // orphaned panel, where the next person would delete it.
+    $rows = collect($values['collections'])->firstWhere('type', 'articles')['fields'];
+
+    expect(array_column($rows, 'field'))->toBe(['title'])
+        ->and(collect($values['collections'])->pluck('type'))->not->toContain('_orphaned');
+
+    Http::fake(['*' => Http::response(['fields' => [], 'removed' => []])]);
+
+    $this->patchJson(cp_route('search-service.fields.update'), $values)->assertOk();
+
+    [$request] = Http::recorded()->first();
+
+    // The service replaces the whole list on a save, so a row the screen cannot show has
+    // to be rebuilt here or saving this screen quietly undoes a multisite install.
+    expect($request->data()['fields'])->toContain(
+        ['field' => 'articles.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
+    );
 });
 
 it('shows the search service error when it rejects the fields', function () {
@@ -362,5 +396,6 @@ it('sends the attribute flag when the fields are saved', function () {
     expect($sent->data())->toBe(['fields' => [
         ['field' => 'articles.title', 'weight' => 20, 'enabled' => true, 'attribute' => false],
         ['field' => 'articles.price', 'weight' => 1, 'enabled' => true, 'attribute' => true],
+        ['field' => 'articles.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
     ]]);
 });
