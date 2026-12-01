@@ -2,7 +2,11 @@
 
 namespace AltDesign\SearchService;
 
+use Illuminate\Support\Collection;
+use Statamic\Contracts\Auth\User;
 use Statamic\Contracts\Entries\Entry;
+use Statamic\Contracts\Query\Builder;
+use Statamic\Contracts\Taxonomies\Term;
 
 class Document
 {
@@ -15,6 +19,15 @@ class Document
      * other way for a search to tell two brands apart.
      */
     public const SITE = 'site';
+
+    /**
+     * Fieldtypes that store a reference to something rather than something to read.
+     *
+     * An entries field holds ids and a terms field holds slugs. Neither is a word anybody
+     * searches for, and neither is an option a visitor can be offered: a question built
+     * from an entries field asks "which category?" and lists UUIDs.
+     */
+    private const REFERENCES = ['entries', 'terms', 'taxonomy', 'users'];
 
     /**
      * The document sent to the search service for an entry. Field names carry the entry's
@@ -34,6 +47,10 @@ class Document
      * service reads them as: a toggle has to stay true rather than becoming "1", and a
      * price has to stay a number or it sorts as a word.
      *
+     * A reference field is the exception, because what it stores is an id or a slug rather
+     * than a value anybody reads: those are resolved to the names they point at, in the
+     * index and in the attributes both.
+     *
      * The site goes on every document whether or not anybody asked for it, because the
      * service drops a value with no field configuration row behind it. So it costs a
      * single-site installation nothing and is there the moment a multisite one configures
@@ -45,8 +62,14 @@ class Document
     public static function fromEntry(Entry $entry, array $attributeFields = []): array
     {
         $collection = $entry->collectionHandle();
+        $blueprint = $entry->blueprint();
 
-        $values = collect($entry->values())->reject(fn ($value) => $value === null);
+        $isReference = fn (string $handle): bool => in_array($blueprint?->field($handle)?->type(), self::REFERENCES, true);
+
+        $values = collect($entry->values())
+            ->reject(fn ($value) => $value === null)
+            ->map(fn ($value, string $handle) => $isReference($handle) ? self::names($entry, $handle) : $value)
+            ->reject(fn ($value) => $value === null || $value === []);
 
         $isAttribute = fn (string $handle): bool => in_array("{$collection}.{$handle}", $attributeFields, true);
 
@@ -54,7 +77,11 @@ class Document
             // Structured values (Bard, replicator) go as JSON for decode_field to unpack. The
             // service casts an undecoded value with (string), which turns a raw array into "Array".
             ->mapWithKeys(fn ($value, string $handle) => [
-                "{$collection}.{$handle}" => is_scalar($value) ? (string) $value : json_encode($value),
+                "{$collection}.{$handle}" => match (true) {
+                    $isReference($handle) => implode(', ', $value),
+                    is_scalar($value) => (string) $value,
+                    default => json_encode($value),
+                },
             ])
             ->all();
 
@@ -79,6 +106,39 @@ class Document
                 self::SITE => $site,
             ],
         ];
+    }
+
+    /**
+     * What a reference field points at, by the names a visitor would recognise.
+     *
+     * Augmentation resolves the reference, which costs a query per field, so it is only
+     * reached for the few fieldtypes that need it rather than for every value on an entry.
+     *
+     * The names go in the index as well as in the attributes: a product in "Banqueting
+     * Chairs" ought to be found by searching for banqueting, and an id never matched it.
+     *
+     * @return list<string>|null
+     */
+    private static function names(Entry $entry, string $handle): ?array
+    {
+        $value = $entry->augmentedValue($handle)->value();
+
+        if ($value instanceof Builder) {
+            $value = $value->get();
+        }
+
+        $names = collect($value instanceof Collection ? $value : [$value])
+            ->map(fn ($item) => match (true) {
+                $item instanceof Entry => $item->get('title'),
+                $item instanceof Term, $item instanceof User => $item->title(),
+                is_string($item) => $item,
+                default => null,
+            })
+            ->filter(fn ($name) => is_string($name) && $name !== '')
+            ->values()
+            ->all();
+
+        return $names === [] ? null : $names;
     }
 
     /**
