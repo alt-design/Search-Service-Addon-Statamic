@@ -75,8 +75,8 @@ it('pushes a published entry in an active collection to the index', function () 
     expect($posted->url())->toBe('https://search.test/api/index')
         ->and($posted->data())->toBe(['documents' => [[
             'reference' => '1',
-            'fields' => ['articles.title' => 'Sofa', 'articles.body' => 'A comfy sofa.'],
-            'attributes' => [],
+            'fields' => ['articles.title' => 'Sofa', 'articles.body' => 'A comfy sofa.', 'articles.site' => 'default'],
+            'attributes' => ['site' => 'default'],
         ]]]);
 });
 
@@ -147,7 +147,8 @@ it('sends a field configured as an attribute as a value as well as as words', fu
         'articles.title' => 'Sofa',
         'articles.price' => '499.99',
         'articles.in_stock' => '1',
-    ])->and($sent['attributes'])->toBe(['price' => 499.99, 'in_stock' => true]);
+        'articles.site' => 'default',
+    ])->and($sent['attributes'])->toBe(['price' => 499.99, 'in_stock' => true, 'site' => 'default']);
 });
 
 it('keeps a list of values as a list, so a product can carry two colours', function () {
@@ -163,5 +164,5 @@ it('keeps a list of values as a list, so a product can carry two colours', funct
     $sent = Http::recorded()->map(fn (array $pair) => $pair[0])
         ->first(fn ($request) => $request->method() === 'POST')->data()['documents'][0];
 
-    expect($sent['attributes'])->toBe(['colour' => ['blue', 'navy']]);
+    expect($sent['attributes'])->toBe(['colour' => ['blue', 'navy'], 'site' => 'default']);
 });
