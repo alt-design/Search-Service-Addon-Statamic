@@ -3,7 +3,6 @@
 namespace AltDesign\SearchService;
 
 use Illuminate\Support\Collection;
-use Statamic\Contracts\Auth\User;
 use Statamic\Contracts\Entries\Entry;
 use Statamic\Contracts\Query\Builder;
 use Statamic\Contracts\Taxonomies\Term;
@@ -26,8 +25,12 @@ class Document
      * An entries field holds ids and a terms field holds slugs. Neither is a word anybody
      * searches for, and neither is an option a visitor can be offered: a question built
      * from an entries field asks "which category?" and lists UUIDs.
+     *
+     * A users field is left out. Statamic titles a user by their email address, so
+     * resolving one would put addresses in the index and offer them to a visitor as the
+     * answers to a question. An author worth indexing can go in a field of its own.
      */
-    private const REFERENCES = ['entries', 'terms', 'taxonomy', 'users'];
+    private const REFERENCES = ['entries', 'terms', 'taxonomy'];
 
     /**
      * The document sent to the search service for an entry. Field names carry the entry's
@@ -130,7 +133,7 @@ class Document
         $names = collect($value instanceof Collection ? $value : [$value])
             ->map(fn ($item) => match (true) {
                 $item instanceof Entry => $item->get('title'),
-                $item instanceof Term, $item instanceof User => $item->title(),
+                $item instanceof Term => $item->title(),
                 is_string($item) => $item,
                 default => null,
             })
