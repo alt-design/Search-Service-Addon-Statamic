@@ -78,6 +78,9 @@ class Fields
         $handles = Collection::handles()->all();
 
         return ['collections' => collect($fields)
+            // The site row is not a blueprint field and has no row to show, so leaving it in
+            // would put it in the orphaned panel and invite somebody to delete it.
+            ->reject(fn (array $field): bool => Str::after($field['field'], '.') === Document::SITE)
             ->groupBy(function (array $field) use ($handles): string {
                 $collection = Str::before($field['field'], '.');
 
@@ -121,6 +124,12 @@ class Fields
      * keeps indexing it but leaves it out of search until it is switched back on. A disabled
      * panel overrides its rows, pausing all of them no matter how each is set individually.
      *
+     * Each configured collection also gets a row for the site its entries belong to, which
+     * the editor never shows and cannot offer, because it is a property of an entry rather
+     * than a field on it. The service replaces the whole list on a save, so building it
+     * here is what stops saving this screen quietly undoing a multisite install. Stored and
+     * filterable, never searched.
+     *
      * @return list<array{field: string, weight: int, enabled: bool, attribute: bool}>
      */
     public static function toFields(array $values): array
@@ -129,15 +138,39 @@ class Fields
             ->flatMap(function (array $set) {
                 $panelEnabled = $set['enabled'] ?? true;
 
-                return collect($set['fields'] ?? [])->map(fn (array $row) => [
+                $rows = collect($set['fields'] ?? [])->map(fn (array $row) => [
                     'field' => $set['type'] === static::ORPHANED ? $row['field'] : "{$set['type']}.{$row['field']}",
                     'weight' => (int) $row['weight'],
                     'enabled' => $panelEnabled && ($row['enabled'] ?? true),
                     'attribute' => (bool) ($row['attribute'] ?? false),
                 ]);
+
+                return $set['type'] === static::ORPHANED || $rows->isEmpty()
+                    ? $rows
+                    : $rows->push(static::siteRow($set['type']));
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * The row that lets a search tell one site's entries from another's.
+     *
+     * Weightless and disabled, so it is stored against every document and filterable but
+     * never contributes to a match: a visitor searching for "sales" should not be answered
+     * with the whole of one brand.
+     *
+     * @return array{field: string, weight: int, enabled: bool, attribute: bool, identifies: bool}
+     */
+    private static function siteRow(string $collection): array
+    {
+        return [
+            'field' => "{$collection}.".Document::SITE,
+            'weight' => 0,
+            'enabled' => false,
+            'attribute' => true,
+            'identifies' => false,
+        ];
     }
 
     private static function sets(): array
