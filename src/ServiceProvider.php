@@ -31,6 +31,7 @@ class ServiceProvider extends AddonServiceProvider
             ->children([
             Permission::make('edit search-service fields')->label('Edit Fields'),
             Permission::make('edit search-service pipeline')->label('Edit Pipeline'),
+            Permission::make('manage search-service setup')->label('Import and Export Setup'),
         ])));
 
         Nav::extend(fn ($nav) => $nav->tools('Search Service')
@@ -42,6 +43,7 @@ class ServiceProvider extends AddonServiceProvider
                 'Fields' => cp_route('search-service.fields.edit'),
                 'Pipeline' => cp_route('search-service.pipeline.edit'),
                 'Test Pipeline' => cp_route('search-service.test'),
+                'Setup' => cp_route('search-service.setup'),
             ]));
 
         $this->registerSettingsBlueprint(function () {

@@ -82,6 +82,18 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Setup Files
+    |--------------------------------------------------------------------------
+    |
+    | Where exported setups are written, relative to the project root. They are
+    | meant to be committed, so another environment can import one.
+    |
+    */
+
+    'setup_path' => env('SEARCH_SERVICE_SETUP_PATH', 'resources/search-service'),
+
     'journey_fields' => [],
 
 ];

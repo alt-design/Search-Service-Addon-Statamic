@@ -2,6 +2,7 @@
 
 use AltDesign\SearchService\Http\Controllers\FieldsController;
 use AltDesign\SearchService\Http\Controllers\PipelineController;
+use AltDesign\SearchService\Http\Controllers\SetupController;
 use AltDesign\SearchService\Http\Controllers\StatusController;
 use AltDesign\SearchService\Http\Controllers\TestPipelineController;
 use Illuminate\Support\Facades\Route;
@@ -14,3 +15,6 @@ Route::patch('search-service/fields', [FieldsController::class, 'update'])->name
 Route::get('search-service/test', [TestPipelineController::class, 'show'])->name('search-service.test');
 Route::get('search-service/test/document', [TestPipelineController::class, 'document'])->name('search-service.test.document');
 Route::post('search-service/test/run', [TestPipelineController::class, 'run'])->name('search-service.test.run');
+Route::get('search-service/setup', [SetupController::class, 'index'])->name('search-service.setup');
+Route::post('search-service/setup/export', [SetupController::class, 'export'])->name('search-service.setup.export');
+Route::post('search-service/setup/import', [SetupController::class, 'import'])->name('search-service.setup.import');
