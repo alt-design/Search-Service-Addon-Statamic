@@ -52,7 +52,8 @@
 
                             @can('manage search-service setup')
                                 <form method="POST" action="{{ cp_route('search-service.setup.import') }}"
-                                      onsubmit="return confirm('Replace the setup on {{ $url }} with this file?')"
+                                      data-confirm="Replace the setup on {{ $url }} with this file?"
+                                      onsubmit="return confirm(this.dataset.confirm)"
                                       class="flex items-center gap-3">
                                     @csrf
                                     <input type="hidden" name="file" value="{{ $file['name'] }}">
