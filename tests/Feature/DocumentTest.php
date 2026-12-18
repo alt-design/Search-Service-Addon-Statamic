@@ -96,8 +96,6 @@ it('puts an entry in every category above the ones it was filed under', function
 
     $document = Document::fromEntry($product, attributeFields: ['products.categories']);
 
-    // A step filtering on Seating Hire would otherwise leave out a bench nobody ticked
-    // into it, though the site's own tree says that is where it belongs.
     expect($document['attributes']['categories'])->toBe(['Picnic Bench Hire', 'Bench Hire', 'Seating Hire']);
 });
 
