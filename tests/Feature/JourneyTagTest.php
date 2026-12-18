@@ -163,3 +163,23 @@ it('escapes the journey name and the handoff message', function () {
     expect((string) $out)->not->toContain('<script>')
         ->and((string) $out)->not->toContain('<img');
 });
+
+it('says what was asked for that the site does not stock, escaped', function () {
+    journeyTurn(['missing' => '<b>patio heaters</b>']);
+
+    $out = (string) Antlers::parse(
+        '{{ search_service:journey key="hire-enquiry" }}{{ if missing }}No {{ missing }}{{ /if }}{{ /search_service:journey }}',
+        [], true,
+    );
+
+    expect($out)->toContain('No &lt;b&gt;patio heaters')
+        ->and($out)->not->toContain('<b>');
+});
+
+it('says nothing is missing when the service named nothing', function () {
+    journeyTurn();
+
+    $out = Antlers::parse('{{ search_service:journey key="hire-enquiry" }}{{ if missing }}No {{ missing }}{{ /if }}{{ /search_service:journey }}', [], true);
+
+    expect(trim((string) $out))->toBe('');
+});

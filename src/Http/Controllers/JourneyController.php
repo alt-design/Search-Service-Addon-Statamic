@@ -59,6 +59,7 @@ class JourneyController
             'question' => $turn['question'],
             'sorted' => $turn['sorted'],
             'dropped' => $turn['dropped'],
+            'missing' => $turn['missing'],
             'handoff' => $turn['handoff'],
             'total' => $turn['total'],
             'facets' => $turn['facets'],
