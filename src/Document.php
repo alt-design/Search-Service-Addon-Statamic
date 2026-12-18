@@ -151,8 +151,12 @@ class Document
     }
 
     /**
-     * The entries above this one in its collection's tree, nearest first. None for an
-     * entry in a collection with no tree.
+     * The published entries above this one in its collection's tree, nearest first.
+     * None for an entry in a collection with no tree.
+     *
+     * A draft is skipped for the reason augmentation leaves one out of the field itself,
+     * since its title would otherwise be offered to visitors, but the walk carries on
+     * past it: a bench is still in Seating Hire if the category between them is a draft.
      *
      * @return list<Entry>
      */
@@ -162,7 +166,10 @@ class Document
         $page = $entry->parent();
 
         while ($page !== null && ($above = $page->entry()) !== null) {
-            $ancestors[] = $above;
+            if ($above->status() === 'published') {
+                $ancestors[] = $above;
+            }
+
             $page = $page->parent();
         }
 
