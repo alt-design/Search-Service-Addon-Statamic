@@ -76,6 +76,74 @@ it('indexes an entries field by the names it points at rather than by id', funct
         ->and($document['attributes']['categories'])->toBe(['Banqueting Chairs']);
 });
 
+it('puts an entry in every category above the ones it was filed under', function () {
+    $categories = tap(Collection::make('categories')->title('Categories')->structureContents(['max_depth' => 3]))->save();
+
+    foreach (['seating' => 'Seating Hire', 'bench' => 'Bench Hire', 'picnic' => 'Picnic Bench Hire'] as $id => $title) {
+        tap(Entry::make()->collection('categories')->id($id)->slug($id)->published(true)->data(['title' => $title]))->save();
+    }
+
+    $categories->structure()->in(Site::default()->handle())->tree([
+        ['entry' => 'seating', 'children' => [['entry' => 'bench', 'children' => [['entry' => 'picnic']]]]],
+    ])->save();
+
+    Blueprint::make('products')->setNamespace('collections.products')->setContents(['fields' => [
+        ['handle' => 'title', 'field' => ['type' => 'text']],
+        ['handle' => 'categories', 'field' => ['type' => 'entries']],
+    ]])->save();
+
+    $product = product(['title' => 'Picnic bench', 'categories' => ['picnic', 'bench']]);
+
+    $document = Document::fromEntry($product, attributeFields: ['products.categories']);
+
+    expect($document['attributes']['categories'])->toBe(['Picnic Bench Hire', 'Bench Hire', 'Seating Hire']);
+});
+
+it('does not count the root of a tree that has one as a category above every other', function () {
+    $categories = tap(Collection::make('categories')->title('Categories')->structureContents(['root' => true, 'max_depth' => 3]))->save();
+
+    foreach (['home' => 'Home', 'seating' => 'Seating Hire', 'bench' => 'Bench Hire'] as $id => $title) {
+        tap(Entry::make()->collection('categories')->id($id)->slug($id)->published(true)->data(['title' => $title]))->save();
+    }
+
+    $categories->structure()->in(Site::default()->handle())->tree([
+        ['entry' => 'home'],
+        ['entry' => 'seating', 'children' => [['entry' => 'bench']]],
+    ])->save();
+
+    Blueprint::make('products')->setNamespace('collections.products')->setContents(['fields' => [
+        ['handle' => 'title', 'field' => ['type' => 'text']],
+        ['handle' => 'categories', 'field' => ['type' => 'entries']],
+    ]])->save();
+
+    $product = product(['title' => 'Picnic bench', 'categories' => ['bench']]);
+
+    $document = Document::fromEntry($product, attributeFields: ['products.categories']);
+
+    expect($document['attributes']['categories'])->toBe(['Bench Hire', 'Seating Hire']);
+});
+
+it('leaves out a category above it that is not published, but not the ones above that', function () {
+    $categories = tap(Collection::make('categories')->title('Categories')->structureContents(['max_depth' => 3]))->save();
+
+    foreach (['seating' => true, 'draft' => false, 'bench' => true] as $id => $published) {
+        tap(Entry::make()->collection('categories')->id($id)->slug($id)->published($published)->data(['title' => ucfirst($id)]))->save();
+    }
+
+    $categories->structure()->in(Site::default()->handle())->tree([
+        ['entry' => 'seating', 'children' => [['entry' => 'draft', 'children' => [['entry' => 'bench']]]]],
+    ])->save();
+
+    Blueprint::make('products')->setNamespace('collections.products')->setContents(['fields' => [
+        ['handle' => 'title', 'field' => ['type' => 'text']],
+        ['handle' => 'categories', 'field' => ['type' => 'entries']],
+    ]])->save();
+
+    $document = Document::fromEntry(product(['title' => 'Bench', 'categories' => ['bench']]), attributeFields: ['products.categories']);
+
+    expect($document['attributes']['categories'])->toBe(['Bench', 'Seating']);
+});
+
 it('indexes a terms field by title rather than by slug', function () {
     Taxonomy::make('manufacturers')->title('Manufacturers')->save();
 

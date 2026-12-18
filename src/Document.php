@@ -120,6 +120,10 @@ class Document
      * The names go in the index as well as in the attributes: a product in "Banqueting
      * Chairs" ought to be found by searching for banqueting, and an id never matched it.
      *
+     * An entry in a structured collection brings the entries above it in the tree, so a
+     * product filed under Bench Hire is in Seating Hire too, where the site's tree puts
+     * one inside the other, whether or not anybody ticked both.
+     *
      * @return list<string>|null
      */
     private static function names(Entry $entry, string $handle): ?array
@@ -131,6 +135,7 @@ class Document
         }
 
         $names = collect($value instanceof Collection ? $value : [$value])
+            ->flatMap(fn ($item) => $item instanceof Entry ? [$item, ...self::ancestors($item)] : [$item])
             ->map(fn ($item) => match (true) {
                 $item instanceof Entry => $item->get('title'),
                 $item instanceof Term => $item->title(),
@@ -138,10 +143,40 @@ class Document
                 default => null,
             })
             ->filter(fn ($name) => is_string($name) && $name !== '')
+            ->unique()
             ->values()
             ->all();
 
         return $names === [] ? null : $names;
+    }
+
+    /**
+     * The published entries above this one in its collection's tree, nearest first.
+     * None for an entry in a collection with no tree.
+     *
+     * A draft is skipped for the reason augmentation leaves one out of the field itself,
+     * since its title would otherwise be offered to visitors, but the walk carries on
+     * past it: a bench is still in Seating Hire if the category between them is a draft.
+     *
+     * A tree with a root stops below it. The root is the home page of the collection,
+     * above everything in it, so counting it would file every entry under it.
+     *
+     * @return list<Entry>
+     */
+    private static function ancestors(Entry $entry): array
+    {
+        $ancestors = [];
+        $page = $entry->parent();
+
+        while ($page !== null && ! $page->isRoot() && ($above = $page->entry()) !== null) {
+            if ($above->status() === 'published') {
+                $ancestors[] = $above;
+            }
+
+            $page = $page->parent();
+        }
+
+        return $ancestors;
     }
 
     /**
