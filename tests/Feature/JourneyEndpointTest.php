@@ -179,6 +179,14 @@ it('passes on what the service could not honour', function () {
         ->assertJson(['dropped' => ['facet' => 'material', 'value' => 'metal']]);
 });
 
+it('passes on what was asked for that the site does not stock', function () {
+    serviceTurn(['missing' => 'patio heaters']);
+
+    $this->getJson('/!/search-service/journey?key=hire-enquiry&message=patio+heaters')
+        ->assertOk()
+        ->assertJson(['missing' => 'patio heaters']);
+});
+
 it('says nothing was given up when the service honoured it all', function () {
     serviceTurn();
 

@@ -222,6 +222,7 @@ class SearchService extends Tags
             'question' => $this->asked($turn['question'], $next),
             'sorted' => $this->safe($turn['sorted']),
             'handoff' => $this->safe($turn['handoff']),
+            'missing' => $turn['missing'] === null ? null : e($turn['missing']),
             'total' => $turn['total'],
             'facets' => $this->safe($turn['facets']),
             'results' => $turn['results'],

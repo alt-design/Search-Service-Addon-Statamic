@@ -126,7 +126,7 @@ class Search
      * real question told to go and use the contact form, because a rate limit was
      * reached, is a worse failure than an apology.
      *
-     * @return array{key: string, name: string, prompt: ?string, node: ?string, state: array{node: ?string, answers: list<array{facet: string, value: string}>}, question: ?array{facet: string, options: array<int, array{value: string, total: int}>}, sorted: ?array{name: string, direction: string}, handoff: ?array{url: ?string, message: ?string}, total: int, facets: array<string, list<array{value: string, total: int}>>, results: EntryCollection}|null
+     * @return array{key: string, name: string, prompt: ?string, node: ?string, state: array{node: ?string, answers: list<array{facet: string, value: string}>}, question: ?array{facet: string, options: array<int, array{value: string, total: int}>}, sorted: ?array{name: string, direction: string}, dropped: ?array{facet: string, value: string}, missing: ?string, handoff: ?array{url: ?string, message: ?string}, total: int, facets: array<string, list<array{value: string, total: int}>>, results: EntryCollection}|null
      */
     public static function journey(string $key, string $message = '', ?JourneyState $state = null, int $limit = 10): ?array
     {
@@ -160,6 +160,7 @@ class Search
         $node = $response->json('node');
         $sorted = $response->json('sorted');
         $dropped = $response->json('dropped');
+        $missing = $response->json('missing');
 
         return [
             'key' => (string) $response->json('key', $key),
@@ -179,6 +180,7 @@ class Search
                 'facet' => (string) ($dropped['facet'] ?? ''),
                 'value' => (string) ($dropped['value'] ?? ''),
             ] : null,
+            'missing' => is_string($missing) && $missing !== '' ? $missing : null,
             'handoff' => is_array($handoff) ? [
                 'url' => isset($handoff['url']) ? (string) $handoff['url'] : null,
                 'message' => isset($handoff['message']) ? (string) $handoff['message'] : null,
