@@ -158,6 +158,9 @@ class Document
      * since its title would otherwise be offered to visitors, but the walk carries on
      * past it: a bench is still in Seating Hire if the category between them is a draft.
      *
+     * A tree with a root stops below it. The root is the home page of the collection,
+     * above everything in it, so counting it would file every entry under it.
+     *
      * @return list<Entry>
      */
     private static function ancestors(Entry $entry): array
@@ -165,7 +168,7 @@ class Document
         $ancestors = [];
         $page = $entry->parent();
 
-        while ($page !== null && ($above = $page->entry()) !== null) {
+        while ($page !== null && ! $page->isRoot() && ($above = $page->entry()) !== null) {
             if ($above->status() === 'published') {
                 $ancestors[] = $above;
             }
