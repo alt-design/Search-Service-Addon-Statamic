@@ -281,3 +281,21 @@ test('an import with --sync reindexes once the setup is in', function () {
     Http::assertSent(fn ($request): bool => $request->method() === 'GET'
         && str_contains($request->url(), '/api/index'));
 });
+
+test('the whole value flag goes out in an export and comes back in an import', function () {
+    Http::fake(fn ($request) => match (true) {
+        $request->method() === 'GET' && str_contains($request->url(), '/api/fields') => Http::response(['fields' => [
+            ['field' => 'products.sku', 'weight' => 1, 'enabled' => true, 'attribute' => false, 'identifies' => true, 'whole_value' => true],
+        ]]),
+        $request->method() === 'GET' && str_contains($request->url(), '/api/pipeline') => Http::response(['steps' => []]),
+        $request->method() === 'GET' && str_contains($request->url(), '/api/journeys') => Http::response(['journeys' => []]),
+        default => Http::response([], 200),
+    });
+
+    Setup::apply(Setup::load(Setup::dump()));
+
+    $sent = Http::recorded()->map(fn (array $pair) => $pair[0])
+        ->first(fn ($request) => $request->method() === 'PUT' && str_contains($request->url(), '/api/fields'));
+
+    expect($sent->data()['fields'][0]['whole_value'])->toBeTrue();
+});

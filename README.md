@@ -76,6 +76,12 @@ Control panel, Tools, Search Service. Three screens:
 Field names are sent to the service as `collection.handle`, so two collections sharing a
 field handle keep their own weights.
 
+Switch **Whole value** on for a SKU or product code field. A search that is exactly that
+value, ignoring case, spaces and punctuation, then returns that entry alone: `BQ-1003`,
+`BQ 1003` and `bq1003` all find the one product. It works on a title too, but there it
+hides everything else, so a product called "Chairs" answers a search for chairs on its own.
+Needs a version of the service that supports it.
+
 Permissions: `view search-service`, with `edit search-service fields` and
 `edit search-service pipeline` beneath it.
 
