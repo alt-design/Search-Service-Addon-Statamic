@@ -309,8 +309,8 @@ it('prefills a new collection panel with the fields worth indexing', function ()
         ->keyBy('handle');
 
     expect(gridFor($sets['articles'])['default'])->toBe([
-        ['field' => 'title', 'weight' => 50, 'enabled' => true, 'attribute' => false],
-        ['field' => 'content', 'weight' => 1, 'enabled' => true, 'attribute' => false],
+        ['field' => 'title', 'weight' => 50, 'enabled' => true, 'attribute' => false, 'whole_value' => false],
+        ['field' => 'content', 'weight' => 1, 'enabled' => true, 'attribute' => false, 'whole_value' => false],
     ])->and(gridFor($sets['_orphaned'])['default'])->toBe([]);
 });
 
@@ -398,4 +398,39 @@ it('sends the attribute flag when the fields are saved', function () {
         ['field' => 'articles.price', 'weight' => 1, 'enabled' => true, 'attribute' => true],
         ['field' => 'articles.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
     ]]);
+});
+
+it('keeps the whole value flag through a save', function () {
+    Http::fake(['search.test/api/fields' => Http::response(['fields' => [
+        ['field' => 'articles.sku', 'weight' => 1, 'enabled' => true, 'attribute' => false, 'whole_value' => true],
+        ['field' => 'articles.title', 'weight' => 20, 'enabled' => true, 'attribute' => false],
+    ]])]);
+
+    $values = $this->getJson(cp_route('search-service.fields.edit'))
+        ->assertOk()
+        ->assertJsonPath('values.collections.0.fields.0.whole_value', true)
+        ->assertJsonPath('values.collections.0.fields.1.whole_value', false)
+        ->json('values');
+
+    Http::fake(['*' => Http::response(['fields' => [], 'removed' => []])]);
+
+    $this->patchJson(cp_route('search-service.fields.update'), $values)->assertOk();
+
+    [$request] = Http::recorded()->first();
+
+    expect($request->data()['fields'][0])->toBe(['field' => 'articles.sku', 'weight' => 1, 'enabled' => true, 'attribute' => false, 'whole_value' => true])
+        ->and($request->data()['fields'][1])->not->toHaveKey('whole_value');
+});
+
+it('offers the whole value flag as a toggle on every field row, off by default', function () {
+    Http::fake(['search.test/api/fields' => Http::response(['fields' => []])]);
+
+    $sets = collect($this->getJson(cp_route('search-service.fields.edit'))->assertOk()->json('blueprint.tabs.0.sections.0.fields.0.sets'))
+        ->flatMap(fn ($group) => $group['sets'] ?? [])
+        ->keyBy('handle');
+
+    $toggle = collect(gridFor($sets['articles'])['fields'])->firstWhere('handle', 'whole_value');
+
+    expect($toggle['type'] ?? null)->toBe('toggle')
+        ->and($toggle['default'] ?? null)->toBeFalse();
 });

@@ -20,9 +20,14 @@ afterEach(fn () => File::deleteDirectory(Setup::directory()));
 
 /**
  * @param  list<array<string, mixed>>  $journeys
+ * @param  list<array<string, mixed>>  $fields
  */
-function fakeSetupService(array $journeys = []): void
+function fakeSetupService(array $journeys = [], array $fields = []): void
 {
+    $fields = $fields ?: [
+        ['field' => 'products.title', 'weight' => 10, 'enabled' => true, 'attribute' => false, 'identifies' => true],
+    ];
+
     $journeys = $journeys ?: [[
         'key' => 'hire-enquiry',
         'name' => 'Hire enquiry',
@@ -36,9 +41,7 @@ function fakeSetupService(array $journeys = []): void
     ]];
 
     Http::fake(fn ($request) => match (true) {
-        str_contains($request->url(), '/api/fields') => Http::response(['fields' => [
-            ['field' => 'products.title', 'weight' => 10, 'enabled' => true, 'attribute' => false, 'identifies' => true],
-        ]]),
+        str_contains($request->url(), '/api/fields') => Http::response(['fields' => $fields]),
         str_contains($request->url(), '/api/pipeline') => Http::response(['steps' => [['type' => 'lowercase']]]),
         str_contains($request->url(), '/api/journeys') => Http::response(['journeys' => $journeys]),
         str_contains($request->url(), '/api/site') => Http::response([
@@ -280,4 +283,17 @@ test('an import with --sync reindexes once the setup is in', function () {
     // The sync reads the index to work out what to prune, which nothing else here does.
     Http::assertSent(fn ($request): bool => $request->method() === 'GET'
         && str_contains($request->url(), '/api/index'));
+});
+
+test('the whole value flag goes out in an export and comes back in an import', function () {
+    fakeSetupService(fields: [
+        ['field' => 'products.sku', 'weight' => 1, 'enabled' => true, 'attribute' => false, 'identifies' => true, 'whole_value' => true],
+    ]);
+
+    Setup::apply(Setup::load(Setup::dump()));
+
+    $sent = Http::recorded()->map(fn (array $pair) => $pair[0])
+        ->first(fn ($request) => $request->method() === 'PUT' && str_contains($request->url(), '/api/fields'));
+
+    expect($sent->data()['fields'][0]['whole_value'])->toBeTrue();
 });

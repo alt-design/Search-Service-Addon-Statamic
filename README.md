@@ -76,6 +76,15 @@ Control panel, Tools, Search Service. Three screens:
 Field names are sent to the service as `collection.handle`, so two collections sharing a
 field handle keep their own weights.
 
+Switch **Whole value** on for a SKU or product code field. A search that is exactly that
+value, ignoring case, spaces and punctuation, then returns that entry alone: `BQ-1003`,
+`BQ 1003` and `bq1003` all find the one product. It works on a title too, but there it
+hides everything else, so a product called "Chairs" answers a search for chairs on its own.
+Only a field holding a single value is compared, so codes in a grid or replicator are not.
+It takes effect as entries are reindexed: saving this screen does that, but importing a
+setup does not, so import with `--sync` or run `php please search-service:sync`
+afterwards. Switching it on needs a version of the service that supports it.
+
 Permissions: `view search-service`, with `edit search-service fields` and
 `edit search-service pipeline` beneath it.
 
@@ -126,6 +135,7 @@ Each result is the entry itself, so every field in its blueprint is available, p
 
 | Value | Meaning |
 | --- | --- |
+| `whole` | The query was the whole value of a field marked Whole value, such as a product code |
 | `exact` | Every word matched as typed |
 | `prefix` | The last word was treated as half typed, so "sof" found "sofa" |
 | `corrected` | A word was misspelled, and `{{ corrected }}` holds what was searched for instead |

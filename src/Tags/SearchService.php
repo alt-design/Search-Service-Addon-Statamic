@@ -20,7 +20,7 @@ class SearchService extends Tags
      * {{ search_service:results q="" limit="10" }} ... {{ /search_service:results }}
      *
      * The entries always live in {{ results }}, alongside {{ match }} reporting which tier
-     * answered the query (exact, prefix, corrected, partial or none), {{ corrected }} giving
+     * answered the query (whole, exact, prefix, corrected, partial or none), {{ corrected }} giving
      * the corrected query string when match is corrected and null otherwise,
      * {{ facets }} holding each value of every attribute named in facets="" with a {{ total }}
      * of how many matched it (not {{ count }}, which Antlers reserves for the row's
