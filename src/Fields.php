@@ -131,7 +131,7 @@ class Fields
      * here is what stops saving this screen quietly undoing a multisite install. Stored and
      * filterable, never searched.
      *
-     * @return list<array{field: string, weight: int, enabled: bool, attribute: bool, whole_value: bool}>
+     * @return list<array{field: string, weight: int, enabled: bool, attribute: bool, whole_value?: true}>
      */
     public static function toFields(array $values): array
     {
@@ -144,7 +144,7 @@ class Fields
                     'weight' => (int) $row['weight'],
                     'enabled' => $panelEnabled && ($row['enabled'] ?? true),
                     'attribute' => (bool) ($row['attribute'] ?? false),
-                    'whole_value' => (bool) ($row['whole_value'] ?? false),
+                    ...static::wholeValue($row),
                 ]);
 
                 return $set['type'] === static::ORPHANED || $rows->isEmpty()
@@ -153,6 +153,19 @@ class Fields
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * The whole value flag, sent only when it is on. The service treats a
+     * missing flag as off, and one that predates the flag refuses a row
+     * carrying it, so a site that never uses it can update in either order.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array{whole_value?: true}
+     */
+    private static function wholeValue(array $row): array
+    {
+        return ($row['whole_value'] ?? false) ? ['whole_value' => true] : [];
     }
 
     /**
@@ -278,7 +291,7 @@ class Fields
                             'type' => 'toggle',
                             'display' => 'Whole value',
                             'default' => false,
-                            'instructions' => 'A search for exactly this field\'s value returns those entries and nothing else, ignoring case, spaces and punctuation. Made for a SKU or product code, so BQ-1003, BQ 1003 and bq1003 all find the one product. On a title it hides everything else: a product called "Chairs" would answer a search for chairs on its own.',
+                            'instructions' => 'A search for exactly this field\'s value returns those entries and nothing else, ignoring case, spaces and punctuation. Made for a SKU or product code, so BQ-1003, BQ 1003 and bq1003 all find the one product. On a title it hides everything else: a product called "Chairs" would answer a search for chairs on its own, and on a guided search so would a message asking for chairs.',
                         ],
                     ],
                 ],

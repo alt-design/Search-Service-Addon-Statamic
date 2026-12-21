@@ -102,10 +102,10 @@ it('saves field names prefixed with their collection', function () {
     expect($request->method())->toBe('PUT')
         ->and($request->url())->toBe('https://search.test/api/fields')
         ->and($request->data())->toBe(['fields' => [
-            ['field' => 'articles.title', 'weight' => 20, 'enabled' => true, 'attribute' => false, 'whole_value' => false],
-            ['field' => 'articles.slug', 'weight' => 1, 'enabled' => true, 'attribute' => false, 'whole_value' => false],
+            ['field' => 'articles.title', 'weight' => 20, 'enabled' => true, 'attribute' => false],
+            ['field' => 'articles.slug', 'weight' => 1, 'enabled' => true, 'attribute' => false],
             ['field' => 'articles.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
-            ['field' => 'pages.title', 'weight' => 10, 'enabled' => true, 'attribute' => false, 'whole_value' => false],
+            ['field' => 'pages.title', 'weight' => 10, 'enabled' => true, 'attribute' => false],
             ['field' => 'pages.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
         ]]);
 });
@@ -121,7 +121,7 @@ it('sends an orphaned field under the name it already has', function () {
 
     [$request] = Http::recorded()->first();
 
-    expect($request->data())->toBe(['fields' => [['field' => 'products.title', 'weight' => 5, 'enabled' => true, 'attribute' => false, 'whole_value' => false]]]);
+    expect($request->data())->toBe(['fields' => [['field' => 'products.title', 'weight' => 5, 'enabled' => true, 'attribute' => false]]]);
 });
 
 it('sends every field in a disabled panel as disabled instead of dropping them', function () {
@@ -140,10 +140,10 @@ it('sends every field in a disabled panel as disabled instead of dropping them',
     [$request] = Http::recorded()->first();
 
     expect($request->data())->toBe(['fields' => [
-        ['field' => 'articles.title', 'weight' => 20, 'enabled' => false, 'attribute' => false, 'whole_value' => false],
-        ['field' => 'articles.slug', 'weight' => 5, 'enabled' => false, 'attribute' => false, 'whole_value' => false],
+        ['field' => 'articles.title', 'weight' => 20, 'enabled' => false, 'attribute' => false],
+        ['field' => 'articles.slug', 'weight' => 5, 'enabled' => false, 'attribute' => false],
         ['field' => 'articles.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
-        ['field' => 'pages.title', 'weight' => 10, 'enabled' => true, 'attribute' => false, 'whole_value' => false],
+        ['field' => 'pages.title', 'weight' => 10, 'enabled' => true, 'attribute' => false],
         ['field' => 'pages.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
     ]]);
 });
@@ -161,8 +161,8 @@ it('sends a disabled row as disabled while its panel stays enabled', function ()
     [$request] = Http::recorded()->first();
 
     expect($request->data())->toBe(['fields' => [
-        ['field' => 'articles.title', 'weight' => 20, 'enabled' => false, 'attribute' => false, 'whole_value' => false],
-        ['field' => 'articles.slug', 'weight' => 1, 'enabled' => true, 'attribute' => false, 'whole_value' => false],
+        ['field' => 'articles.title', 'weight' => 20, 'enabled' => false, 'attribute' => false],
+        ['field' => 'articles.slug', 'weight' => 1, 'enabled' => true, 'attribute' => false],
         ['field' => 'articles.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
     ]]);
 });
@@ -204,8 +204,8 @@ it('round-trips a field enabled state through toValues and toFields', function (
     [$request] = Http::recorded()->first();
 
     expect($request->data())->toBe(['fields' => [
-        ['field' => 'articles.title', 'weight' => 20, 'enabled' => true, 'attribute' => false, 'whole_value' => false],
-        ['field' => 'articles.body', 'weight' => 1, 'enabled' => false, 'attribute' => false, 'whole_value' => false],
+        ['field' => 'articles.title', 'weight' => 20, 'enabled' => true, 'attribute' => false],
+        ['field' => 'articles.body', 'weight' => 1, 'enabled' => false, 'attribute' => false],
         ['field' => 'articles.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
     ]]);
 });
@@ -394,8 +394,8 @@ it('sends the attribute flag when the fields are saved', function () {
         ->first(fn ($request) => $request->method() === 'PUT' && str_contains($request->url(), '/api/fields'));
 
     expect($sent->data())->toBe(['fields' => [
-        ['field' => 'articles.title', 'weight' => 20, 'enabled' => true, 'attribute' => false, 'whole_value' => false],
-        ['field' => 'articles.price', 'weight' => 1, 'enabled' => true, 'attribute' => true, 'whole_value' => false],
+        ['field' => 'articles.title', 'weight' => 20, 'enabled' => true, 'attribute' => false],
+        ['field' => 'articles.price', 'weight' => 1, 'enabled' => true, 'attribute' => true],
         ['field' => 'articles.site', 'weight' => 0, 'enabled' => false, 'attribute' => true, 'identifies' => false],
     ]]);
 });
@@ -403,7 +403,7 @@ it('sends the attribute flag when the fields are saved', function () {
 it('keeps the whole value flag through a save', function () {
     Http::fake(['search.test/api/fields' => Http::response(['fields' => [
         ['field' => 'articles.sku', 'weight' => 1, 'enabled' => true, 'attribute' => false, 'whole_value' => true],
-        ['field' => 'articles.title', 'weight' => 20, 'enabled' => true, 'attribute' => false, 'whole_value' => false],
+        ['field' => 'articles.title', 'weight' => 20, 'enabled' => true, 'attribute' => false],
     ]])]);
 
     $values = $this->getJson(cp_route('search-service.fields.edit'))
@@ -419,7 +419,7 @@ it('keeps the whole value flag through a save', function () {
     [$request] = Http::recorded()->first();
 
     expect($request->data()['fields'][0])->toBe(['field' => 'articles.sku', 'weight' => 1, 'enabled' => true, 'attribute' => false, 'whole_value' => true])
-        ->and($request->data()['fields'][1]['whole_value'])->toBeFalse();
+        ->and($request->data()['fields'][1])->not->toHaveKey('whole_value');
 });
 
 it('offers the whole value flag as a toggle on every field row, off by default', function () {
